@@ -3,6 +3,7 @@ package dev.doctor4t.wathe.cca;
 import dev.doctor4t.wathe.Wathe;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.registry.RegistryWrapper;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
@@ -49,6 +50,8 @@ public class MapVariablesWorldComponent implements AutoSyncedComponent {
     String customMapRoomKeyString = "Room %d";
     boolean customMapUseRoomKeyList = false;
     String customMapRoomKeyList = "";
+    boolean lobbyHasTimeOfDay = false;
+    int lobbyTimeOfDay = 6000;
 
     public PosWithOrientation getSpawnPos() {
         return spawnPos;
@@ -155,6 +158,30 @@ public class MapVariablesWorldComponent implements AutoSyncedComponent {
     public String getCustomMapRoomKeyList() { return customMapRoomKeyList; }
     public void setCustomMapRoomKeyList(String v) { this.customMapRoomKeyList = v; this.sync(); }
 
+    public boolean isLobbyHasTimeOfDay() { return lobbyHasTimeOfDay; }
+    public void setLobbyHasTimeOfDay(boolean v) {
+        this.lobbyHasTimeOfDay = v;
+        this.applyLobbyTime();
+        this.sync();
+    }
+
+    public int getLobbyTimeOfDay() { return lobbyTimeOfDay; }
+    public void setLobbyTimeOfDay(int v) {
+        this.lobbyTimeOfDay = v;
+        this.applyLobbyTime();
+        this.sync();
+    }
+
+    /** Applies only in the lobby; starting and ending rounds retain their map's time. */
+    public boolean applyLobbyTime() {
+        if (this.lobbyHasTimeOfDay && this.world instanceof ServerWorld serverWorld
+                && GameWorldComponent.KEY.get(serverWorld).getGameStatus() == GameWorldComponent.GameStatus.INACTIVE) {
+            serverWorld.setTimeOfDay(this.lobbyTimeOfDay);
+            return true;
+        }
+        return false;
+    }
+
     @Override
     public void readFromNbt(@NotNull NbtCompound tag, RegistryWrapper.@NotNull WrapperLookup registryLookup) {
         this.spawnPos = getPosWithOrientationFromNbt(tag, "spawnPos");
@@ -178,6 +205,8 @@ public class MapVariablesWorldComponent implements AutoSyncedComponent {
         if (tag.contains("customMapRoomKeyString")) this.customMapRoomKeyString = tag.getString("customMapRoomKeyString");
         if (tag.contains("customMapUseRoomKeyList")) this.customMapUseRoomKeyList = tag.getBoolean("customMapUseRoomKeyList");
         if (tag.contains("customMapRoomKeyList")) this.customMapRoomKeyList = tag.getString("customMapRoomKeyList");
+        if (tag.contains("lobbyHasTimeOfDay")) this.lobbyHasTimeOfDay = tag.getBoolean("lobbyHasTimeOfDay");
+        if (tag.contains("lobbyTimeOfDay")) this.lobbyTimeOfDay = tag.getInt("lobbyTimeOfDay");
     }
 
     @Override
@@ -201,6 +230,8 @@ public class MapVariablesWorldComponent implements AutoSyncedComponent {
         tag.putString("customMapRoomKeyString", this.customMapRoomKeyString);
         tag.putBoolean("customMapUseRoomKeyList", this.customMapUseRoomKeyList);
         tag.putString("customMapRoomKeyList", this.customMapRoomKeyList);
+        tag.putBoolean("lobbyHasTimeOfDay", this.lobbyHasTimeOfDay);
+        tag.putInt("lobbyTimeOfDay", this.lobbyTimeOfDay);
     }
 
     public static class PosWithOrientation {
