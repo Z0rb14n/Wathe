@@ -6,6 +6,7 @@ import dev.doctor4t.ratatouille.client.util.ambience.AmbienceUtil;
 import dev.doctor4t.ratatouille.client.util.ambience.BackgroundAmbience;
 import dev.doctor4t.wathe.Wathe;
 import dev.doctor4t.wathe.WatheConfig;
+import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.WatheGameModes;
 import dev.doctor4t.wathe.api.WatheRoles;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
@@ -83,6 +84,8 @@ public class WatheClient implements ClientModInitializer {
     public static PlayerMoodComponent moodComponent;
 
     public static final List<UUID> SECRET_MURDER_FAKE_COHORTS = new ArrayList<>();
+    private static final Map<UUID, Role> secretMurderApparentRoles = new HashMap<>();
+    private static long secretMurderCohortSeed;
     private static boolean secretMurderCohortsAssigned;
     private static GameWorldComponent secretMurderCohortGame;
 
@@ -231,21 +234,25 @@ public class WatheClient implements ClientModInitializer {
 
             // populate the fake killer cohort list for secret murder
             GameWorldComponent gameWorldComponent = GameWorldComponent.KEY.get(clientWorld);
-            if (gameWorldComponent.getGameMode() == WatheGameModes.SECRET_MURDER && gameWorldComponent.isRunning()
+            if (dev.doctor4t.wathe.compat.SecretMurderRoleCompat.isSecretMurder(gameWorldComponent.getGameMode())
+                    && gameWorldComponent.isRunning()
                     && MinecraftClient.getInstance().player != null
                     && gameWorldComponent.canUseKillerFeatures(MinecraftClient.getInstance().player)) {
-                if (!secretMurderCohortsAssigned || secretMurderCohortGame != gameWorldComponent) {
+                long seed = gameWorldComponent.getSecretMurderSeed();
+                if (!secretMurderCohortsAssigned || secretMurderCohortGame != gameWorldComponent || secretMurderCohortSeed != seed) {
                     SECRET_MURDER_FAKE_COHORTS.clear();
+                    secretMurderApparentRoles.clear();
                     // Synced roles include every participant, even players outside entity tracking range.
-                    SECRET_MURDER_FAKE_COHORTS.addAll(SecretMurderCohorts.chooseForCount(
-                            gameWorldComponent.getRoles().keySet().stream()
-                                    .filter(uuid -> gameWorldComponent.getRole(uuid).canUseKiller()).toList(),
-                            MinecraftClient.getInstance().player.getUuid(), gameWorldComponent.getSecretMurderCohortCount(), clientWorld.random));
+                    List<UUID> participants = gameWorldComponent.getRoles().keySet().stream()
+                            .filter(uuid -> gameWorldComponent.getRole(uuid).canUseKiller()).sorted().toList();
+                    assignSecretMurderAppearances(gameWorldComponent, participants, MinecraftClient.getInstance().player.getUuid(), seed);
+                    secretMurderCohortSeed = seed;
                     secretMurderCohortsAssigned = true;
                     secretMurderCohortGame = gameWorldComponent;
                 }
             } else {
                 SECRET_MURDER_FAKE_COHORTS.clear();
+                secretMurderApparentRoles.clear();
                 secretMurderCohortsAssigned = false;
                 secretMurderCohortGame = null;
             }
@@ -328,6 +335,38 @@ public class WatheClient implements ClientModInitializer {
         return gameComponent != null && gameComponent.canUseKillerFeatures(MinecraftClient.getInstance().player);
     }
 
+    private static void assignSecretMurderAppearances(GameWorldComponent game, List<UUID> participants, UUID viewer, long seed) {
+        int killers = game.getSecretMurderCohortCount();
+        List<String> neutrals = game.getSecretMurderNeutralRoles();
+        var random = net.minecraft.util.math.random.Random.create(seed ^ viewer.getMostSignificantBits() ^ viewer.getLeastSignificantBits());
+        List<UUID> cohorts = SecretMurderCohorts.chooseForCount(participants, viewer, killers + neutrals.size(), random);
+        for (int index = 0; index < cohorts.size(); index++) {
+            UUID target = cohorts.get(index);
+            Role apparentRole = index < killers ? game.getRole(target) : findRole(neutrals.get(index - killers));
+            if (apparentRole != null) {
+                SECRET_MURDER_FAKE_COHORTS.add(target);
+                secretMurderApparentRoles.put(target, apparentRole);
+            }
+        }
+    }
+
+    private static Role findRole(String id) {
+        for (Role role : WatheRoles.ROLES) {
+            if (role.identifier().toString().equals(id)) return role;
+        }
+        return null;
+    }
+
+    public static Role getSecretMurderApparentRole(UUID target) {
+        return secretMurderApparentRoles.get(target);
+    }
+
+    public static int getFakeCohortColor(Role role) {
+        if (role != null && role.identifier().equals(Identifier.of("noellesroles", "mimic"))) return 0x990000;
+        return role == null || role == WatheRoles.KILLER || role == WatheRoles.SECRET_KILLER
+                ? 0xDD0000 : role.color();
+    }
+
     public static int getInstinctHighlight(Entity target) {
         if (!isInstinctEnabled()) return -1;
 //        if (target instanceof PlayerBodyEntity) return 0x606060;
@@ -337,7 +376,7 @@ public class WatheClient implements ClientModInitializer {
             if (GameFunctions.isPlayerSpectatingOrCreative(player)) return -1;
             if (WatheClient.gameComponent.isRole(player, WatheRoles.SECRET_KILLER)) {
                 if (WatheClient.SECRET_MURDER_FAKE_COHORTS.contains(target.getUuid())) {
-                    return 0xDD0000;
+                    return getFakeCohortColor(getSecretMurderApparentRole(player.getUuid()));
                 } else {
                     return 0x4EDD35;
                 }

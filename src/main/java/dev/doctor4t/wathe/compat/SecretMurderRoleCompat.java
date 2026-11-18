@@ -1,12 +1,14 @@
 package dev.doctor4t.wathe.compat;
 
+import dev.doctor4t.wathe.WatheConfig;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.GameMode;
 import dev.doctor4t.wathe.api.WatheGameModes;
 import dev.doctor4t.wathe.api.WatheRoles;
+import dev.doctor4t.wathe.cca.GameTimeComponent;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.game.SecretMurderTeamSize;
-import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.Identifier;
 import org.slf4j.LoggerFactory;
 
@@ -27,21 +29,30 @@ public final class SecretMurderRoleCompat {
                 .equals("org.agmas.harpymodloader.modded_murder.SecretModdedMurderGameMode");
     }
 
-    public static int chooseCohortCount(GameWorldComponent game, int participants, long seed) {
+    private static Collection<?> disabledRoles(boolean reload) throws ReflectiveOperationException {
+        Class<?> configType = Class.forName("org.agmas.harpymodloader.config.HarpyModLoaderConfig");
+        Class<?> handlerType = Class.forName("dev.isxander.yacl3.config.v2.api.ConfigClassHandler");
+        Object handler = configType.getField("HANDLER").get(null);
+        if (reload) handlerType.getMethod("load").invoke(handler);
+        return (Collection<?>) configType.getField("disabled").get(handlerType.getMethod("instance").invoke(handler));
+    }
+
+    public static void reloadRoleConfig() {
+        try {
+            disabledRoles(true);
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            LoggerFactory.getLogger("wathe").warn("Could not reload Harpy Mod Loader role settings", exception);
+        }
+    }
+
+    public static SecretMurderTeamSize.Preview previewCohorts(GameWorldComponent game, int participants, long seed) {
         int fallback = Math.max(0, participants / Math.max(1, game.getKillerDividend()) - 1);
-        var loader = FabricLoader.getInstance();
-        if (!loader.getModContainer("harpymodloader")
-                .map(mod -> mod.getMetadata().getVersion().getFriendlyString().equals("1.2.5-h1.4")).orElse(false)) {
-            return fallback;
+        if (!LegacyRoleAddons.needsHmlPatch()) {
+            return new SecretMurderTeamSize.Preview(fallback, List.of());
         }
         try {
             Class<?> hml = Class.forName("org.agmas.harpymodloader.Harpymodloader");
-            Class<?> configType = Class.forName("org.agmas.harpymodloader.config.HarpyModLoaderConfig");
-            Class<?> handlerType = Class.forName("dev.isxander.yacl3.config.v2.api.ConfigClassHandler");
-            Object handler = configType.getField("HANDLER").get(null);
-            handlerType.getMethod("load").invoke(handler);
-            Object config = handlerType.getMethod("instance").invoke(handler);
-            Collection<?> disabled = (Collection<?>) configType.getField("disabled").get(config);
+            Collection<?> disabled = disabledRoles(true);
             Collection<?> vanilla = (Collection<?>) hml.getField("VANNILA_ROLES").get(null);
             Collection<?> nonMurder = (Collection<?>) hml.getField("NON_MURDER_ROLES").get(null);
             Map<?, ?> maxima = (Map<?, ?>) hml.getField("ROLE_MAX").get(null);
@@ -54,6 +65,8 @@ public final class SecretMurderRoleCompat {
                     visible.add((Role) role);
                 }
             }
+
+            if (LegacyRoleAddons.needsKinsPatch()) visible.addAll(KinsWatheCompat.visibleNeutralRoles());
 
             List<SecretMurderTeamSize.RoleSlot> pool = new ArrayList<>();
             for (Role role : WatheRoles.ROLES) {
@@ -68,7 +81,7 @@ public final class SecretMurderRoleCompat {
                             && KinsWatheCompat.conflictingRoles(Identifier.of(first), Identifier.of(second)));
         } catch (ReflectiveOperationException | LinkageError exception) {
             LoggerFactory.getLogger("wathe").warn("Could not preview Secret Murder addon teammates; using the base count", exception);
-            return fallback;
+            return new SecretMurderTeamSize.Preview(fallback, List.of());
         }
     }
 }

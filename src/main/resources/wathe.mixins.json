@@ -42,6 +42,7 @@
     "compat.carpet.CarpetClientMixin",
     "compat.blood.WatheBloodClientMixin",
     "compat.hsr.BanditRevolverItemMixin",
+    "client.InstinctHighlightMixin",
     "client.LivingEntityRendererMixin",
     "client.AbstractClientPlayerEntityMixin",
     "client.EntityRendererDispatchMixin",

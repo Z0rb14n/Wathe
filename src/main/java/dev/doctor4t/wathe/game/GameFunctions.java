@@ -127,8 +127,9 @@ public class GameFunctions {
         gameComponent.getGameMode().initializeGame(serverWorld, gameComponent, readyPlayerList);
 
         if (dev.doctor4t.wathe.compat.SecretMurderRoleCompat.isSecretMurder(gameComponent.getGameMode())) {
-            gameComponent.setSecretMurderCohortCount(dev.doctor4t.wathe.compat.SecretMurderRoleCompat.chooseCohortCount(
-                    gameComponent, readyPlayerList.size(), serverWorld.getRandom().nextLong()));
+            long seed = serverWorld.getRandom().nextLong();
+            gameComponent.setSecretMurderDisguise(seed, dev.doctor4t.wathe.compat.SecretMurderRoleCompat.previewCohorts(
+                    gameComponent, readyPlayerList.size(), seed));
         }
 
         // Roles are assigned by this point — snapshot them for stats tracking.
