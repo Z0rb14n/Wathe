@@ -14,6 +14,7 @@
     "compat.shooterpunishments.GunReceiverMixin",
     "compat.shooterpunishments.BanditReceiverMixin",
     "compat.shooterpunishments.ContainerPickupMixin",
+    "compat.noellesroles.RobotInfectionMixin",
     "compat.noellesroles.ExecutionerAnnouncementMixin",
     "compat.noellesroles.JesterContainerMixin",
     "compat.kinswathe.WrenchItemMixin",
