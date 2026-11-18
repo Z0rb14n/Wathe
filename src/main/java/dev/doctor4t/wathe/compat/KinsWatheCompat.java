@@ -15,6 +15,15 @@ import org.BsXinQin.kinswathe.KinsWatheRoles;
 final class KinsWatheCompat {
     private KinsWatheCompat() {}
 
+    static boolean hasAffordableWeapon(Role role, ServerWorld world, long budget) {
+        var shop = role == KinsWatheRoles.DRUGMAKER ? KinsWatheShops.getDrugmakerShop(world)
+                : role == KinsWatheRoles.HUNTER ? KinsWatheShops.getHunterShop(world)
+                : KinsWatheShops.getKidnapperShop(world);
+        return shop.stream().anyMatch(entry -> entry.price() <= budget
+                && (entry.stack().isOf(WatheItems.KNIFE) || entry.stack().isOf(WatheItems.REVOLVER)
+                    || entry.stack().isOf(KinsWatheItems.HUNTING_KNIFE)));
+    }
+
     static java.util.Collection<Role> visibleNeutralRoles() {
         return KinsWatheRoles.KILLER_NEUTRAL_ROLES;
     }

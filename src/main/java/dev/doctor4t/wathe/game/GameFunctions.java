@@ -98,6 +98,7 @@ public class GameFunctions {
             gameMode = WatheGameModes.SECRET_MURDER;
         }
 
+        gameMode = dev.doctor4t.wathe.compat.SecretMurderRoleCompat.withAddonRoles(gameMode);
         MapVariablesWorldComponent areas = MapVariablesWorldComponent.KEY.get(world);
         int playerCount = Math.toIntExact(world.getPlayers().stream().filter(serverPlayerEntity -> (areas.getReadyArea().contains(serverPlayerEntity.getPos()))).count());
         game.setGameMode(gameMode);

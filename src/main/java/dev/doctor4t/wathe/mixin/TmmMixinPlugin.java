@@ -41,6 +41,9 @@ public class TmmMixinPlugin implements IMixinConfigPlugin {
             return LegacyRoleAddons.needsShooterPunishmentsPatch()
                     && (!mixinClassName.endsWith(".BanditReceiverMixin") || LegacyRoleAddons.needsHsrPatch());
         }
+        if (mixinClassName.startsWith("dev.doctor4t.wathe.mixin.compat.hml.")) {
+            return LegacyRoleAddons.needsHmlPatch();
+        }
         if (mixinClassName.startsWith("dev.doctor4t.wathe.mixin.compat.noellesroles.")) {
             return LegacyRoleAddons.needsNoellesPatch()
                     && (!mixinClassName.endsWith(".RobotInfectionMixin") || LegacyRoleAddons.needsKinsPatch());

@@ -29,6 +29,13 @@ public final class SecretMurderRoleCompat {
                 .equals("org.agmas.harpymodloader.modded_murder.SecretModdedMurderGameMode");
     }
 
+    public static GameMode withAddonRoles(GameMode mode) {
+        if (mode == WatheGameModes.SECRET_MURDER && LegacyRoleAddons.needsHmlPatch()) {
+            return WatheGameModes.GAME_MODES.getOrDefault(Identifier.of("harpymodloader", "secret_modded"), mode);
+        }
+        return mode;
+    }
+
     private static Collection<?> disabledRoles(boolean reload) throws ReflectiveOperationException {
         Class<?> configType = Class.forName("org.agmas.harpymodloader.config.HarpyModLoaderConfig");
         Class<?> handlerType = Class.forName("dev.isxander.yacl3.config.v2.api.ConfigClassHandler");
@@ -45,6 +52,33 @@ public final class SecretMurderRoleCompat {
         }
     }
 
+    public static boolean hasWeaponAccess(Role role, ServerWorld world) {
+        if (!role.canUseKiller() || role.isInnocent()) return false;
+        // Roles with replacement shops must be checked against their own loadout.
+        return switch (role.identifier().toString()) {
+            case "harpysimpleroles:bandit" -> true;
+            case "kinswathe:drugmaker", "kinswathe:hunter", "kinswathe:kidnapper" ->
+                    LegacyRoleAddons.needsKinsPatch() && KinsWatheCompat.hasAffordableWeapon(role, world, weaponBudget(world));
+            case "starexpress:muzzler" -> weaponBudget(world) >= 100;
+            case "harpysimpleroles:killer", "kinswathe:bodymaker", "kinswathe:cleaner",
+                 "noellesroles:morphling", "noellesroles:phantom", "noellesroles:swapper", "noellesroles:recon",
+                 "noellesroles:the_insane_damned_paranoid_killer", "stupid_express:avaricious",
+                 "stupid_express:necromancer" -> canAffordBasicWeapon(world);
+            default -> false;
+        };
+    }
+
+    public static boolean canAffordBasicWeapon(ServerWorld world) {
+        return weaponBudget(world) >= Math.min(WatheConfig.knifePrice, WatheConfig.revolverPrice);
+    }
+
+    private static long weaponBudget(ServerWorld world) {
+        int interval = WatheConfig.ticksBetweenMoneyIncrement;
+        int duration = GameTimeComponent.KEY.get(world).getTime();
+        long payouts = interval > 0 ? Math.max(0L, (duration - 1L) / interval) : 0L;
+        return WatheConfig.startingMoney + payouts * Math.max(0, WatheConfig.moneyIncrementAmount);
+    }
+
     public static SecretMurderTeamSize.Preview previewCohorts(GameWorldComponent game, int participants, long seed) {
         int fallback = Math.max(0, participants / Math.max(1, game.getKillerDividend()) - 1);
         if (!LegacyRoleAddons.needsHmlPatch()) {
@@ -52,7 +86,7 @@ public final class SecretMurderRoleCompat {
         }
         try {
             Class<?> hml = Class.forName("org.agmas.harpymodloader.Harpymodloader");
-            Collection<?> disabled = disabledRoles(true);
+            Collection<?> disabled = disabledRoles(false);
             Collection<?> vanilla = (Collection<?>) hml.getField("VANNILA_ROLES").get(null);
             Collection<?> nonMurder = (Collection<?>) hml.getField("NON_MURDER_ROLES").get(null);
             Map<?, ?> maxima = (Map<?, ?>) hml.getField("ROLE_MAX").get(null);

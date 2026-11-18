@@ -14,6 +14,8 @@
     "compat.shooterpunishments.GunReceiverMixin",
     "compat.shooterpunishments.BanditReceiverMixin",
     "compat.shooterpunishments.ContainerPickupMixin",
+    "compat.hml.SecretModdedMurderMixin",
+    "compat.hml.SecretMurderKillerPoolMixin",
     "compat.noellesroles.RobotInfectionMixin",
     "compat.noellesroles.ExecutionerAnnouncementMixin",
     "compat.noellesroles.JesterContainerMixin",
