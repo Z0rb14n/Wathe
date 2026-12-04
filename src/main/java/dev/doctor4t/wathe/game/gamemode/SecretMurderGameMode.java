@@ -10,8 +10,6 @@ import dev.doctor4t.wathe.cca.PlayerShopComponent;
 import dev.doctor4t.wathe.client.gui.RoleAnnouncementTexts;
 import dev.doctor4t.wathe.game.GameConstants;
 import dev.doctor4t.wathe.game.GameFunctions;
-import dev.doctor4t.wathe.compat.SecretMurderRoleCompat;
-import dev.doctor4t.wathe.index.WatheItems;
 import dev.doctor4t.wathe.network.AnnounceWelcomePayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.entity.player.PlayerEntity;
@@ -29,9 +27,7 @@ public class SecretMurderGameMode extends GameMode {
 
     private static int assignRolesAndGetKillerCount(@NotNull ServerWorld world, @NotNull List<ServerPlayerEntity> players, GameWorldComponent gameComponent) {
         // civilian base role, replaced for selected killers and vigilantes
-        boolean needsStartingKnife = !SecretMurderRoleCompat.canAffordBasicWeapon(world);
         for (ServerPlayerEntity player : players) {
-            if (needsStartingKnife) player.giveItemStack(WatheItems.KNIFE.getDefaultStack());
             gameComponent.addRole(player, WatheRoles.SECRET_KILLER);
             PlayerShopComponent.KEY.get(player).setBalance(WatheConfig.startingMoney);
         }

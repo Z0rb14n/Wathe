@@ -1,5 +1,6 @@
 package dev.doctor4t.wathe.compat;
 
+import dev.doctor4t.wathe.Wathe;
 import dev.doctor4t.wathe.WatheConfig;
 import dev.doctor4t.wathe.api.Role;
 import dev.doctor4t.wathe.api.GameMode;
@@ -52,24 +53,52 @@ public final class SecretMurderRoleCompat {
         }
     }
 
+    private enum WeaponAccess { AVAILABLE, UNAVAILABLE, UNKNOWN }
+
     public static boolean hasWeaponAccess(Role role, ServerWorld world) {
-        if (!role.canUseKiller() || role.isInnocent()) return false;
-        // Roles with replacement shops must be checked against their own loadout.
-        return switch (role.identifier().toString()) {
-            case "harpysimpleroles:bandit" -> true;
-            case "kinswathe:drugmaker", "kinswathe:hunter", "kinswathe:kidnapper" ->
-                    LegacyRoleAddons.needsKinsPatch() && KinsWatheCompat.hasAffordableWeapon(role, world, weaponBudget(world));
-            case "starexpress:muzzler" -> weaponBudget(world) >= 100;
-            case "harpysimpleroles:killer", "kinswathe:bodymaker", "kinswathe:cleaner",
-                 "noellesroles:morphling", "noellesroles:phantom", "noellesroles:swapper", "noellesroles:recon",
-                 "noellesroles:the_insane_damned_paranoid_killer", "stupid_express:avaricious",
-                 "stupid_express:necromancer" -> canAffordBasicWeapon(world);
-            default -> false;
-        };
+        return weaponAccess(role, world) == WeaponAccess.AVAILABLE;
     }
 
-    public static boolean canAffordBasicWeapon(ServerWorld world) {
-        return weaponBudget(world) >= Math.min(WatheConfig.knifePrice, WatheConfig.revolverPrice);
+    public static void filterKillerPool(List<Role> pool, ServerWorld world) {
+        Collection<?> disabled;
+        try {
+            disabled = disabledRoles(false);
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            Wathe.LOGGER.warn("Could not read enabled Secret Murder roles", exception);
+            pool.removeIf(role -> !hasWeaponAccess(role, world));
+            return;
+        }
+        List<Identifier> uncovered = new ArrayList<>();
+        List<Identifier> unavailable = new ArrayList<>();
+        pool.removeIf(role -> {
+            if (disabled.contains(role.identifier().toString())) return true;
+            WeaponAccess access = weaponAccess(role, world);
+            if (access == WeaponAccess.AVAILABLE) return false;
+            if (access == WeaponAccess.UNKNOWN) uncovered.add(role.identifier());
+            else unavailable.add(role.identifier());
+            return true;
+        });
+        if (!uncovered.isEmpty()) Wathe.LOGGER.warn("Secret Murder excluded enabled killer roles with no weapon-access rule: {}", uncovered);
+        if (!unavailable.isEmpty()) Wathe.LOGGER.warn("Secret Murder excluded roles without weapon access: {}", unavailable);
+    }
+
+    private static WeaponAccess weaponAccess(Role role, ServerWorld world) {
+        if (!role.canUseKiller() || role.isInnocent()) return WeaponAccess.UNAVAILABLE;
+        // Roles with replacement shops must be checked against their own loadout.
+        boolean available;
+        switch (role.identifier().toString()) {
+            case "harpysimpleroles:bandit" -> { return WeaponAccess.AVAILABLE; }
+            case "kinswathe:drugmaker", "kinswathe:hunter", "kinswathe:kidnapper" ->
+                    available = LegacyRoleAddons.needsKinsPatch() && KinsWatheCompat.hasAffordableWeapon(role, world, weaponBudget(world));
+            case "starexpress:muzzler" -> available = weaponBudget(world) >= 100;
+            case "wathe:killer", "harpysimpleroles:killer", "kinswathe:bodymaker", "kinswathe:cleaner",
+                 "noellesroles:morphling", "noellesroles:phantom", "noellesroles:swapper", "noellesroles:recon",
+                 "noellesroles:the_insane_damned_paranoid_killer", "stupid_express:avaricious",
+                 "stupid_express:necromancer" -> available = weaponBudget(world) >= Math.min(WatheConfig.knifePrice, WatheConfig.revolverPrice);
+            case "harpysimpleroles:poisoner" -> { return WeaponAccess.UNAVAILABLE; }
+            default -> { return WeaponAccess.UNKNOWN; }
+        }
+        return available ? WeaponAccess.AVAILABLE : WeaponAccess.UNAVAILABLE;
     }
 
     private static long weaponBudget(ServerWorld world) {
