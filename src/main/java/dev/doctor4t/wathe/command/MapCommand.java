@@ -25,11 +25,7 @@ public class MapCommand {
 
     private static int list(ServerCommandSource source) {
         List<String> names = WatheMapWorlds.scan(source.getServer());
-        if (names.isEmpty()) {
-            source.sendMessage(Text.literal("No map worlds found. Place world folders in the server root."));
-        } else {
-            source.sendMessage(Text.literal("Available map worlds: " + String.join(", ", names)));
-        }
+        source.sendMessage(Text.literal("Available map worlds: " + String.join(", ", names)));
         return 1;
     }
 

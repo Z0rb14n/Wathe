@@ -116,9 +116,25 @@ public class WatheMapWorlds {
      * Scans the server root and returns folder names of available (not necessarily loaded) map worlds, including the hub world.
      */
     public static List<String> scan(MinecraftServer server) {
-        File[] dirs = server.getRunDirectory().toFile().listFiles(f -> f.isDirectory() && new File(f, "level.dat").exists());
-        if (dirs == null) return List.of();
-        return Arrays.stream(dirs).map(File::getName).sorted().toList();
+        String hub = getHubFolderName(server);
+        SortedSet<String> names = new TreeSet<>();
+        names.add(hub);
+        File[] dirs = server.getRunDirectory().toAbsolutePath().toFile().listFiles(f -> new File(f, "level.dat").isFile());
+        if (dirs != null) {
+            for (File dir : dirs) {
+                String name = dir.getName();
+                if (name.equals(hub)) continue;
+                try {
+                    validateFolder(server, name);
+                    names.add(name);
+                } catch (IOException ignored) {
+                    // Only suggest folders the swap command accepts.
+                }
+            }
+        } else {
+            Wathe.LOGGER.warn("Could not list map folders in {}", server.getRunDirectory().toAbsolutePath());
+        }
+        return List.copyOf(names);
     }
 
     /**
