@@ -4,6 +4,7 @@ import dev.doctor4t.wathe.api.WatheGameModes;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.cca.PlayerPsychoComponent;
 import dev.doctor4t.wathe.client.WatheClient;
+import dev.doctor4t.wathe.compat.SecretMurderRoleCompat;
 import dev.doctor4t.wathe.entity.NoteEntity;
 import dev.doctor4t.wathe.game.GameFunctions;
 import net.minecraft.client.font.TextRenderer;
@@ -58,10 +59,13 @@ public class RoleNameRenderer {
                 TrainRole playerRole = TrainRole.BYSTANDER;
                 if (gameWorldComponent.canUseKillerFeatures(player)) playerRole = TrainRole.KILLER;
                 if (gameWorldComponent.getGameMode() == WatheGameModes.MURDER && playerRole == TrainRole.KILLER && targetRole == TrainRole.KILLER) {
-                    displayCohortOverlay(renderer, context);
+                    displayCohortOverlay(renderer, context, 0xFF0000);
                 }
-                if (gameWorldComponent.getGameMode() == WatheGameModes.SECRET_MURDER && WatheClient.SECRET_MURDER_FAKE_COHORTS.contains(target.getUuid())) {
-                    displayCohortOverlay(renderer, context);
+                if (SecretMurderRoleCompat.isSecretMurder(gameWorldComponent.getGameMode())
+                        && playerRole == TrainRole.KILLER && WatheClient.isPlayerAliveAndInSurvival()
+                        && !GameFunctions.isPlayerSpectatingOrCreative(target)) {
+                    var apparentRole = WatheClient.getSecretMurderApparentRole(target.getUuid());
+                    if (apparentRole != null) displayCohortOverlay(renderer, context, WatheClient.getFakeCohortColor(apparentRole));
                 }
             }
             context.getMatrices().pop();
@@ -89,11 +93,11 @@ public class RoleNameRenderer {
         }
     }
 
-    private static void displayCohortOverlay(TextRenderer renderer, DrawContext context) {
+    private static void displayCohortOverlay(TextRenderer renderer, DrawContext context, int color) {
         context.getMatrices().translate(0, 20 + renderer.fontHeight, 0);
         MutableText roleText = Text.translatable("game.tip.cohort");
         int roleWidth = renderer.getWidth(roleText);
-        context.drawTextWithShadow(renderer, roleText, -roleWidth / 2, 0, MathHelper.packRgb(1f, 0f, 0f) | ((int) (nametagAlpha * 255) << 24));
+        context.drawTextWithShadow(renderer, roleText, -roleWidth / 2, 0, (color & 0xFFFFFF) | ((int) (nametagAlpha * 255) << 24));
     }
 
     private enum TrainRole {

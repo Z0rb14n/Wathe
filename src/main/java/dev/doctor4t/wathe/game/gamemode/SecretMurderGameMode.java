@@ -1,5 +1,6 @@
 package dev.doctor4t.wathe.game.gamemode;
 
+import dev.doctor4t.wathe.WatheConfig;
 import dev.doctor4t.wathe.api.GameMode;
 import dev.doctor4t.wathe.api.WatheRoles;
 import dev.doctor4t.wathe.cca.GameRoundEndComponent;
@@ -28,7 +29,7 @@ public class SecretMurderGameMode extends GameMode {
         // civilian base role, replaced for selected killers and vigilantes
         for (ServerPlayerEntity player : players) {
             gameComponent.addRole(player, WatheRoles.SECRET_KILLER);
-            PlayerShopComponent.KEY.get(player).setBalance(dev.doctor4t.wathe.WatheConfig.startingMoney);
+            PlayerShopComponent.KEY.get(player).setBalance(WatheConfig.startingMoney);
         }
 
         return (int) Math.floor((double) players.size() / gameComponent.getKillerDividend());

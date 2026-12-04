@@ -98,6 +98,7 @@ public class GameFunctions {
             gameMode = WatheGameModes.SECRET_MURDER;
         }
 
+        gameMode = dev.doctor4t.wathe.compat.SecretMurderRoleCompat.withAddonRoles(gameMode);
         MapVariablesWorldComponent areas = MapVariablesWorldComponent.KEY.get(world);
         int playerCount = Math.toIntExact(world.getPlayers().stream().filter(serverPlayerEntity -> (areas.getReadyArea().contains(serverPlayerEntity.getPos()))).count());
         game.setGameMode(gameMode);
@@ -127,8 +128,9 @@ public class GameFunctions {
         gameComponent.getGameMode().initializeGame(serverWorld, gameComponent, readyPlayerList);
 
         if (dev.doctor4t.wathe.compat.SecretMurderRoleCompat.isSecretMurder(gameComponent.getGameMode())) {
-            gameComponent.setSecretMurderCohortCount(dev.doctor4t.wathe.compat.SecretMurderRoleCompat.chooseCohortCount(
-                    gameComponent, readyPlayerList.size(), serverWorld.getRandom().nextLong()));
+            long seed = serverWorld.getRandom().nextLong();
+            gameComponent.setSecretMurderDisguise(seed, dev.doctor4t.wathe.compat.SecretMurderRoleCompat.previewCohorts(
+                    gameComponent, readyPlayerList.size(), seed));
         }
 
         // Roles are assigned by this point — snapshot them for stats tracking.
@@ -292,14 +294,16 @@ public class GameFunctions {
             }
         }
 
+        PlayerDeathEffectsPayload deathEffects;
         if (victim instanceof ServerPlayerEntity serverPlayerEntity && isPlayerAliveAndSurvival(serverPlayerEntity)) {
+            deathEffects = PlayerDeathEffectsPayload.capture(serverPlayerEntity, killer, deathReason);
             serverPlayerEntity.changeGameMode(net.minecraft.world.GameMode.SPECTATOR);
         } else {
             return;
         }
 
         dev.doctor4t.wathe.stats.WatheStats.recordKill(victim, killer, deathReason);
-        PlayerDeathEffectsPayload.send(serverPlayerEntity, killer, deathReason);
+        deathEffects.send(serverPlayerEntity, killer);
 
         if (killer != null) {
             if (GameWorldComponent.KEY.get(killer.getWorld()).canUseKillerFeatures(killer)) {

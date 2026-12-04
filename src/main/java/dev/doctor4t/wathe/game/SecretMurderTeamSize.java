@@ -8,19 +8,21 @@ import java.util.Random;
 import java.util.Set;
 import java.util.function.BiPredicate;
 
-/** A count-only preview of HML's civilian/neutral role pool, without assigning roles or firing addon events. */
+/** A preview of HML's civilian/neutral role pool, without assigning roles or firing addon events. */
 public final class SecretMurderTeamSize {
     private SecretMurderTeamSize() {}
 
     /** A negative maximum means HML's default allocation; zero prevents spawning. */
     public record RoleSlot(String id, boolean innocent, boolean visibleToKillers, int maximum) {}
 
-    public static int choose(int participants, int killerDividend, int vigilanteDividend,
+    public record Preview(int killerCohorts, List<String> visibleNeutralRoles) {}
+
+    public static Preview choose(int participants, int killerDividend, int vigilanteDividend,
                              List<RoleSlot> enabledRoles, Random random, BiPredicate<String, String> conflicts) {
         int killers = participants / Math.max(1, killerDividend);
         int vigilantes = Math.min(participants - killers, participants / Math.max(1, vigilanteDividend));
         int remaining = participants - killers - vigilantes;
-        int visible = killers;
+        List<String> visibleRoles = new ArrayList<>();
         Set<String> assigned = new HashSet<>();
 
         // HML assigns neutrals before civilian replacements. Both compete for civilian slots.
@@ -40,9 +42,9 @@ public final class SecretMurderTeamSize {
                 remaining -= count;
                 neutrals += count;
                 assigned.add(role.id());
-                if (role.visibleToKillers()) visible += count;
+                if (role.visibleToKillers()) visibleRoles.addAll(Collections.nCopies(count, role.id()));
             }
         }
-        return Math.max(0, Math.min(participants - 1, visible - 1));
+        return new Preview(Math.max(0, killers - 1), List.copyOf(visibleRoles));
     }
 }

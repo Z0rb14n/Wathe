@@ -10,6 +10,8 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.nbt.NbtHelper;
 import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.NbtString;
+import dev.doctor4t.wathe.game.SecretMurderTeamSize;
 import net.minecraft.registry.RegistryWrapper;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.server.world.ServerWorld;
@@ -70,6 +72,8 @@ public class GameWorldComponent implements AutoSyncedComponent, ServerTickingCom
     private int killerDividend = 5;
     private int vigilanteDividend = 5;
     private int secretMurderCohortCount = -1;
+    private long secretMurderSeed;
+    private List<String> secretMurderNeutralRoles = List.of();
 
     public GameWorldComponent(World world) {
         this.world = world;
@@ -182,6 +186,8 @@ public class GameWorldComponent implements AutoSyncedComponent, ServerTickingCom
     public void clearRoleMap() {
         this.roles.clear();
         this.secretMurderCohortCount = -1;
+        this.secretMurderSeed = 0;
+        this.secretMurderNeutralRoles = List.of();
         setPsychosActive(0);
     }
 
@@ -264,8 +270,18 @@ public class GameWorldComponent implements AutoSyncedComponent, ServerTickingCom
                 : Math.max(0, getAllKillerTeamPlayers().size() / Math.max(1, killerDividend) - 1);
     }
 
-    public void setSecretMurderCohortCount(int count) {
-        this.secretMurderCohortCount = Math.max(0, count);
+    public long getSecretMurderSeed() {
+        return secretMurderSeed;
+    }
+
+    public List<String> getSecretMurderNeutralRoles() {
+        return secretMurderNeutralRoles;
+    }
+
+    public void setSecretMurderDisguise(long seed, SecretMurderTeamSize.Preview preview) {
+        this.secretMurderSeed = seed;
+        this.secretMurderCohortCount = preview.killerCohorts();
+        this.secretMurderNeutralRoles = preview.visibleNeutralRoles();
     }
 
     public void setKillerDividend(int killerDividend) {
@@ -306,6 +322,13 @@ public class GameWorldComponent implements AutoSyncedComponent, ServerTickingCom
         this.secretMurderCohortCount = nbtCompound.contains("SecretMurderCohortCount")
                 ? nbtCompound.getInt("SecretMurderCohortCount") : -1;
 
+        this.secretMurderSeed = nbtCompound.getLong("SecretMurderSeed");
+        List<String> neutralRoles = new ArrayList<>();
+        for (NbtElement role : nbtCompound.getList("SecretMurderNeutralRoles", NbtElement.STRING_TYPE)) {
+            neutralRoles.add(role.asString());
+        }
+        this.secretMurderNeutralRoles = List.copyOf(neutralRoles);
+
         for (Role role : WatheRoles.ROLES) {
             this.setRoles(uuidListFromNbt(nbtCompound, role.identifier().toString()), role);
         }
@@ -343,6 +366,10 @@ public class GameWorldComponent implements AutoSyncedComponent, ServerTickingCom
         nbtCompound.putInt("KillerDividend", killerDividend);
         nbtCompound.putInt("VigilanteDividend", vigilanteDividend);
         nbtCompound.putInt("SecretMurderCohortCount", secretMurderCohortCount);
+        nbtCompound.putLong("SecretMurderSeed", secretMurderSeed);
+        NbtList neutralRoles = new NbtList();
+        for (String role : secretMurderNeutralRoles) neutralRoles.add(NbtString.of(role));
+        nbtCompound.put("SecretMurderNeutralRoles", neutralRoles);
 
         for (Role role : WatheRoles.ROLES) {
             nbtCompound.put(role.identifier().toString(), nbtFromUuidList(getAllWithRole(role)));

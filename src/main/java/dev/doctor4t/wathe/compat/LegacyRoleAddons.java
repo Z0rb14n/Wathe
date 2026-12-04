@@ -7,6 +7,10 @@ import net.minecraft.server.network.ServerPlayerEntity;
 public final class LegacyRoleAddons {
     private LegacyRoleAddons() {}
 
+    public static boolean needsHmlPatch() {
+        return isVersion("harpymodloader", "1.2.5-h1.4");
+    }
+
     public static boolean needsHsrPatch() {
         return isVersion("harpysimpleroles", "1.0.0-h1.3.2");
     }

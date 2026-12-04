@@ -1,10 +1,10 @@
 package dev.doctor4t.wathe.mixin.client.self;
 
-import dev.doctor4t.wathe.api.WatheGameModes;
 import dev.doctor4t.wathe.api.event.CanSeePoison;
 import dev.doctor4t.wathe.block_entity.BeveragePlateBlockEntity;
 import dev.doctor4t.wathe.cca.GameWorldComponent;
 import dev.doctor4t.wathe.client.WatheClient;
+import dev.doctor4t.wathe.compat.SecretMurderRoleCompat;
 import dev.doctor4t.wathe.index.WatheParticles;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -33,7 +33,7 @@ public class BeveragePlateBlockEntityMixin {
         }
         if ((!WatheClient.isKiller() && !CanSeePoison.EVENT.invoker().visible(MinecraftClient.getInstance().player)) || tray.getPoisoner() == null)
             return;
-        if (GameWorldComponent.KEY.get(world).getGameMode() == WatheGameModes.SECRET_MURDER && tray.getPoisoner() != null && !tray.getPoisoner().equalsIgnoreCase(MinecraftClient.getInstance().player.getUuidAsString()))
+        if (SecretMurderRoleCompat.isSecretMurder(GameWorldComponent.KEY.get(world).getGameMode()) && tray.getPoisoner() != null && !tray.getPoisoner().equalsIgnoreCase(MinecraftClient.getInstance().player.getUuidAsString()))
             return;
 
         if (world.getRandom().nextBetween(0, 20) < 17) {
