@@ -29,7 +29,7 @@ public class CustomConfigMapEffect extends KeyProvidingMapEffect {
         if (vars.isCustomMapUseRoomKeyList()) {
             String[] roomKeyList = keyVarToArray(vars.getCustomMapRoomKeyList());
             Collections.shuffle(players);
-            for (int i = 0; i < players.size(); i++) {
+            for (int i = 0; i < players.size() && roomKeyList.length > 0; i++) {
                 givePlayerKey(roomKeyList[i % roomKeyList.length], players.get(i));
             }
         } else {
