@@ -8,8 +8,6 @@ import dev.doctor4t.wathe.cca.MapVariablesWorldComponent;
 import dev.doctor4t.wathe.mixin.MinecraftServerAccessor;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtSizeTracker;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.server.MinecraftServer;
@@ -138,29 +136,30 @@ public class WatheMapWorlds {
         try {
             // Read before construction: CCA can log a component error and continue with defaults.
             Path componentFile = server.getRunDirectory().resolve(folderName).resolve("data/cardinal_world_components.dat");
-            NbtCompound savedMapVariables = null;
-            if (Files.exists(componentFile)) {
-                NbtCompound root = NbtIo.readCompressed(componentFile, NbtSizeTracker.ofUnlimitedBytes());
-                NbtCompound components = root.getCompound("data").getCompound("cardinal_components");
-                if (components.contains("wathe:mapvariables", 10)) savedMapVariables = components.getCompound("wathe:mapvariables");
-            }
+            NbtCompound savedMapVariables = MapVariablesStorage.read(componentFile);
             ServerWorld overworld = server.getOverworld();
             DimensionOptions dimensionOptions = new DimensionOptions(overworld.getDimensionEntry(), overworld.getChunkManager().getChunkGenerator());
 
             mapWorld = new ServerWorld(server, workerExecutor, session, new MapWorldProperties(folderName, overworld.getGameRules(), server.getSaveProperties().getDifficulty()), worldKey, dimensionOptions, NOOP_LISTENER, false, overworld.getSeed(), Collections.emptyList(), true, null);
 
-            if (savedMapVariables != null) {
-                var expected = new MapVariablesWorldComponent(mapWorld);
-                expected.readFromNbt(savedMapVariables, mapWorld.getRegistryManager());
-                var expectedTag = new NbtCompound();
-                expected.writeToNbt(expectedTag, mapWorld.getRegistryManager());
-                var actualTag = new NbtCompound();
-                MapVariablesWorldComponent.KEY.get(mapWorld).writeToNbt(actualTag, mapWorld.getRegistryManager());
-                if (!expectedTag.equals(actualTag)) {
-                    throw new IOException("Saved map variables were not restored for '" + folderName
-                            + "'; refusing to load or save fallback values. Check component loading errors.");
-                }
+            var expected = new MapVariablesWorldComponent(mapWorld);
+            expected.readFromNbt(savedMapVariables, mapWorld.getRegistryManager());
+            var expectedTag = new NbtCompound();
+            expected.writeToNbt(expectedTag, mapWorld.getRegistryManager());
+            var actualTag = new NbtCompound();
+            MapVariablesWorldComponent.KEY.get(mapWorld).writeToNbt(actualTag, mapWorld.getRegistryManager());
+            if (!expectedTag.equals(actualTag)) {
+                List<String> differences = expectedTag.getKeys().stream()
+                        .filter(key -> !Objects.equals(expectedTag.get(key), actualTag.get(key)))
+                        .sorted().toList();
+                Wathe.LOGGER.error("Map '{}' did not restore saved variables: {}", folderName, differences);
+                Wathe.LOGGER.debug("Map '{}' expected variables: {}; loaded variables: {}",
+                        folderName, expectedTag, actualTag);
+                throw new IOException("Saved map variables were not restored for '" + folderName
+                        + "': " + String.join(", ", differences)
+                        + "; refusing to load or save fallback values. Check component loading errors.");
             }
+            Wathe.LOGGER.debug("Validated saved map variables for '{}': {}", folderName, actualTag);
 
             worlds.put(worldKey, mapWorld);
             SESSIONS.put(mapWorld, session);
