@@ -162,6 +162,8 @@ public class WatheMapWorlds {
                 }
             }
 
+            // Set the time before anyone is moved in, so they don't briefly see the default.
+            MapVariablesWorldComponent.KEY.get(mapWorld).applyLobbyTime();
             worlds.put(worldKey, mapWorld);
             SESSIONS.put(mapWorld, session);
 

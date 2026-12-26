@@ -242,6 +242,7 @@ public class GameFunctions {
         gameComponent.clearRoleMap();
         gameComponent.setGameStatus(GameWorldComponent.GameStatus.INACTIVE);
         trainComponent.setTime(0);
+        MapVariablesWorldComponent.KEY.get(world).applyLobbyTime();
         // Drop any tracked round that never reached setRoundEndData (e.g. /stop before a winner).
         dev.doctor4t.wathe.stats.WatheStats.discardRound(world);
         gameComponent.sync();

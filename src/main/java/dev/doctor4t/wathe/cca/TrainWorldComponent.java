@@ -125,7 +125,9 @@ public class TrainWorldComponent implements AutoSyncedComponent, ServerTickingCo
         tickTime();
 
         ServerWorld serverWorld = (ServerWorld) world;
-        if (GameWorldComponent.KEY.get(serverWorld).getMapEffect() instanceof HarpyExpressTrainMapEffect) {
+        // Lobby overrides take precedence even when the previous train effect is retained.
+        if (!MapVariablesWorldComponent.KEY.get(serverWorld).applyLobbyTime()
+                && GameWorldComponent.KEY.get(serverWorld).getMapEffect() instanceof HarpyExpressTrainMapEffect) {
             serverWorld.setTimeOfDay(timeOfDay.time);
         }
     }
